@@ -66,6 +66,28 @@
                 margin:-26px 0 0 -26px; border-radius:50%; background:#16181f;
                 box-shadow:0 1px 4px rgba(0,0,0,.35); pointer-events:none;
                 transition:transform .06s linear; }
+  .stick .ico{ position:absolute; left:0; top:0; width:100%; height:100%; pointer-events:none; }
+  .stick .knob svg{ position:absolute; left:0; top:0; width:100%; height:100%; pointer-events:none; }
+  /* кнопка «на старт» — по центру между кружками, с домиком */
+  #homeBtn{ position:fixed; left:50%; bottom:22px; transform:translateX(-50%); z-index:14;
+            width:60px; height:60px; padding:0; border-radius:50%; cursor:pointer;
+            display:grid; place-items:center; color:var(--fg);
+            border:1px solid rgba(0,0,0,.18); background:rgba(255,255,255,.86);
+            backdrop-filter:blur(4px); box-shadow:0 1px 4px rgba(0,0,0,.18);
+            -webkit-tap-highlight-color:transparent; }
+  #homeBtn:active{ transform:translateX(-50%) scale(.94); }
+  #homeBtn svg{ width:28px; height:28px; display:block; pointer-events:none; }
+  /* круглая кнопка фонарика слева сверху */
+  #lampBtn{ position:fixed; left:14px; top:14px; z-index:12; width:46px; height:46px;
+            padding:0; border-radius:50%; cursor:pointer; display:grid; place-items:center;
+            border:1px solid rgba(0,0,0,.18); background:rgba(255,255,255,.86);
+            color:var(--fg); backdrop-filter:blur(4px);
+            -webkit-tap-highlight-color:transparent; }
+  #lampBtn svg{ width:22px; height:22px; display:block; pointer-events:none; }
+  #lampBtn .slash{ display:none; }
+  #lampBtn.off{ color:#9aa1ae; background:rgba(255,255,255,.6); }
+  #lampBtn.off .rays{ display:none; }
+  #lampBtn.off .slash{ display:block; }
   /* кнопки справа сверху: стены, гироскоп; VR — подсказка по центру каждого глаза, выход */
   #wallsBtn{ position:fixed; right:14px; top:64px; z-index:12; display:none;
              padding:11px 16px; border-radius:10px; cursor:pointer;
@@ -83,7 +105,8 @@
   #gyroBtn.act{ border-color:var(--acc); color:var(--acc); }
   body.vr #gyroBtn{ display:none !important; }
   body.gyro #lookpad{ display:none; }
-  body.vr #wallsBtn, body.vr #modeBtn, body.vr .stick, body.vr #hud, body.vr #dot{ display:none !important; }
+  body.vr #wallsBtn, body.vr #modeBtn, body.vr .stick, body.vr #hud, body.vr #dot,
+  body.vr #lampBtn, body.vr #homeBtn{ display:none !important; }
   #vrMsg{ position:fixed; inset:0; z-index:15; display:none; pointer-events:none; }
   body.vr #vrMsg{ display:flex; }
   #vrMsg div{ width:50%; display:flex; align-items:center; justify-content:center; padding:0 10px; }
@@ -115,13 +138,50 @@
 <div id="hud"></div>
 <div id="callouts"></div>
 <div id="warn"></div>
+<button id="lampBtn" aria-label="Фонарик" aria-pressed="true" title="Фонарик (L)">
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M8.5 3 h7 v1.8 l-2.2 3.2 h-2.6 L8.5 4.8 Z" fill="currentColor"/>
+    <rect x="10.2" y="8.6" width="3.6" height="11.4" rx="1.4" fill="currentColor"/>
+    <g class="rays" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+      <path d="M4.2 5.5 L6 7.3"/><path d="M19.8 5.5 L18 7.3"/>
+      <path d="M3 9.2 L5.4 9.2"/><path d="M21 9.2 L18.6 9.2"/>
+    </g>
+    <path class="slash" d="M5 5 L19 19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+  </svg>
+</button>
 <button id="modeBtn">Камера: <b>полёт</b></button>
 <button id="wallsBtn">Стены: <b>прозрачные</b></button>
 <button id="gyroBtn">📱 Гироскоп</button>
 <div id="vrMsg"><div><span></span></div><div><span></span></div></div>
 <button id="vrExit" aria-label="Выйти из VR">✕</button>
-<div id="pad" class="stick"><div class="knob"></div></div>
-<div id="lookpad" class="stick"><div class="knob"></div></div>
+<div id="pad" class="stick">
+  <svg class="ico" viewBox="0 0 120 120" aria-hidden="true">
+    <g fill="none" stroke="rgba(0,0,0,.45)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M52 19 L60 11 L68 19"/>
+      <path d="M52 101 L60 109 L68 101"/>
+      <path d="M19 52 L11 60 L19 68"/>
+      <path d="M101 52 L109 60 L101 68"/>
+    </g>
+  </svg>
+  <div class="knob"></div>
+</div>
+<div id="lookpad" class="stick">
+  <div class="knob">
+    <svg viewBox="0 0 52 52" aria-hidden="true">
+      <ellipse cx="26" cy="26" rx="15" ry="8.5" fill="none" stroke="#ffffff" stroke-width="2"/>
+      <path d="M38 21 L44 26 L38 31" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+  </div>
+</div>
+<button id="homeBtn" aria-label="Вернуться в исходное положение" title="На старт (R)">
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M3.5 11.5 L12 4 L20.5 11.5"/>
+      <path d="M6 10 V20 H18 V10"/>
+      <path d="M10 20 V14.5 H14 V20"/>
+    </g>
+  </svg>
+</button>
 <div id="load">
   <div class="wrap">
     <div class="label">Загрузка помещения…</div>
@@ -173,6 +233,8 @@ const JUMP       = 3.4;
 const FLY_SPEED  = 3.0;     // м/с — скорость полёта
 const SENS_MOUSE = 0.0022;
 const SENS_TOUCH = 0.0040;
+const STICK_TURN_YAW   = 1.2;   // правый круг: рад/с на полном отклонении (было 2.4)
+const STICK_TURN_PITCH = 0.9;   // было 1.8
 
 /* если модель в мм и её не уменьшили — масштаб задаётся здесь вручную */
 const AUTO_FIX_SCALE = true;
@@ -272,6 +334,8 @@ const $gyroBtn = document.getElementById('gyroBtn');
 const $vrExit = document.getElementById('vrExit');
 const $vrMsg  = document.getElementById('vrMsg');
 const $callouts = document.getElementById('callouts');
+const $lampBtn = document.getElementById('lampBtn');
+const $homeBtn = document.getElementById('homeBtn');
 
 $keys.innerHTML = isTouch
   ? `<div>Левый круг — идти</div><div>Правый круг — поворот</div><div>Палец по экрану — обзор</div><div>Кнопка «Стены» — прозрачные стены</div><div>Кнопка «Гироскоп» — обзор поворотом телефона</div><div>Тап по объекту — сноска; тап по номеру — убрать, по тексту — изменить подпись</div>`
@@ -1458,6 +1522,22 @@ $wallsBtn.addEventListener('click', (e) => {
 });
 $vrExit.addEventListener('click', (e) => { e.stopPropagation(); exitVR(); });
 
+/* фонарик: круглая кнопка слева сверху и клавиша L */
+function setLamp(on) {
+  lamp.visible = on;
+  $lampBtn.classList.toggle('off', !on);
+  $lampBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  console.info('[walker] фонарик: ' + (on ? 'вкл' : 'выкл'));
+}
+$lampBtn.addEventListener('click', (e) => { e.stopPropagation(); setLamp(!lamp.visible); });
+
+/* домик между кружками — вернуться на старт (то же, что клавиша R) */
+function resetToStart() {
+  feet.copy(mode === 'fly' ? flyStart : spawn);
+  vy = 0;
+}
+$homeBtn.addEventListener('click', (e) => { e.stopPropagation(); resetToStart(); });
+
 document.addEventListener('fullscreenchange', () => {
   if (vrMode && !document.fullscreenElement) exitVR();
 });
@@ -1467,7 +1547,7 @@ const keys = new Set();
 addEventListener('keydown', (e) => {
   if (['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)) e.preventDefault();
   keys.add(e.code);
-  if (e.code === 'KeyR') { feet.copy(mode === 'fly' ? flyStart : spawn); vy = 0; }
+  if (e.code === 'KeyR') resetToStart();
   if (e.code === 'KeyC') cycleMode();
   if (e.code === 'BracketLeft')  renderer.toneMappingExposure = Math.max(0.5, renderer.toneMappingExposure - 0.5);
   if (e.code === 'BracketRight') renderer.toneMappingExposure = Math.min(30, renderer.toneMappingExposure + 0.5);
@@ -1475,10 +1555,7 @@ addEventListener('keydown', (e) => {
     applyXray(!wallsTransparent);
     console.info('[walker] стены: ' + (wallsTransparent ? 'полупрозрачные' : 'обычные'));
   }
-  if (e.code === 'KeyL') {
-    lamp.visible = !lamp.visible;
-    console.info('[walker] фонарик: ' + (lamp.visible ? 'вкл' : 'выкл'));
-  }
+  if (e.code === 'KeyL') setLamp(!lamp.visible);
   if (e.code === 'KeyZ') removeLastCallout();
   if (e.code === 'KeyX') clearCallouts();
 });
@@ -1572,9 +1649,9 @@ renderer.setAnimationLoop(() => {
     fwd += -stickMove.y;
     str +=  stickMove.x;
 
-    /* правый круг — поворот */
-    yaw  -= stickLook.x * 2.4 * dt;
-    pitch = Math.max(-1.45, Math.min(1.45, pitch - stickLook.y * 1.8 * dt));
+    /* правый круг — поворот (медленнее, чтобы не проскакивать мимо) */
+    yaw  -= stickLook.x * STICK_TURN_YAW * dt;
+    pitch = Math.max(-1.45, Math.min(1.45, pitch - stickLook.y * STICK_TURN_PITCH * dt));
 
     /* VR: идём вперёд, пока включён шаг (тап по экрану) */
     if (vrMode) {
