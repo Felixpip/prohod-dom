@@ -88,15 +88,23 @@
   #lampBtn.off{ color:#9aa1ae; background:rgba(255,255,255,.6); }
   #lampBtn.off .rays{ display:none; }
   #lampBtn.off .slash{ display:block; }
-  /* кнопки справа сверху: стены, гироскоп; VR — подсказка по центру каждого глаза, выход */
-  #wallsBtn{ position:fixed; right:14px; top:64px; z-index:12; display:none;
+  /* кнопки прозрачности — слева сверху, под фонариком; «Камера» и «Гироскоп» — справа сверху;
+     VR — подсказка по центру каждого глаза, выход */
+  #wallsBtn{ position:fixed; left:14px; top:64px; z-index:12; display:none;
              padding:11px 16px; border-radius:10px; cursor:pointer;
              border:1px solid rgba(0,0,0,.18);
              background:rgba(255,255,255,.86); color:var(--fg);
              font:13px/1.2 inherit; backdrop-filter:blur(4px); }
   #wallsBtn.on{ display:block; }
   #wallsBtn b{ color:var(--acc); }
-  #gyroBtn{ position:fixed; right:14px; top:112px; z-index:12; display:none;
+  #objBtn{ position:fixed; left:14px; top:112px; z-index:12; display:none;
+           padding:11px 16px; border-radius:10px; cursor:pointer;
+           border:1px solid rgba(0,0,0,.18);
+           background:rgba(255,255,255,.86); color:var(--fg);
+           font:13px/1.2 inherit; backdrop-filter:blur(4px); }
+  #objBtn.on{ display:block; }
+  #objBtn b{ color:var(--acc); }
+  #gyroBtn{ position:fixed; right:14px; top:64px; z-index:12; display:none;
             padding:11px 16px; border-radius:10px; cursor:pointer;
             border:1px solid rgba(0,0,0,.18);
             background:rgba(255,255,255,.86); color:var(--fg);
@@ -105,7 +113,7 @@
   #gyroBtn.act{ border-color:var(--acc); color:var(--acc); }
   body.vr #gyroBtn{ display:none !important; }
   body.gyro #lookpad{ display:none; }
-  body.vr #wallsBtn, body.vr #modeBtn, body.vr .stick, body.vr #hud, body.vr #dot,
+  body.vr #wallsBtn, body.vr #objBtn, body.vr #modeBtn, body.vr .stick, body.vr #hud, body.vr #dot,
   body.vr #lampBtn, body.vr #homeBtn{ display:none !important; }
   #vrMsg{ position:fixed; inset:0; z-index:15; display:none; pointer-events:none; }
   body.vr #vrMsg{ display:flex; }
@@ -150,7 +158,8 @@
   </svg>
 </button>
 <button id="modeBtn">Камера: <b>полёт</b></button>
-<button id="wallsBtn">Стены: <b>прозрачные</b></button>
+<button id="wallsBtn">Стены: <b>22%</b></button>
+<button id="objBtn">Объекты: <b>100%</b></button>
 <button id="gyroBtn">📱 Гироскоп</button>
 <div id="vrMsg"><div><span></span></div><div><span></span></div></div>
 <button id="vrExit" aria-label="Выйти из VR">✕</button>
@@ -311,8 +320,11 @@ let flyB = null;        // границы полёта {minX,maxX,minZ,maxZ,minY
 let flyStart = null;    // откуда начинается полёт
 let mode = 'fly';       // 'floor' | 'ceiling' | 'fly' — старт в полёте
 const MODE_NAMES = { floor: 'пол', ceiling: 'потолок', fly: 'полёт' };
-let wallMeshes = [];    // стены (высокие тонкие меши) — их делаем прозрачными
+let wallMeshes = [];    // стены, пол, потолок — «оболочка» модели, своя прозрачность
+let objectMeshes = [];  // всё остальное (мебель, оборудование, воздуховоды…) — своя прозрачность
 let wallsTransparent = true;
+let wallOpacity = 0.22; // прозрачность стен, 1 — непрозрачные
+let objOpacity  = 1;    // прозрачность объектов, 1 — непрозрачные
 let vrMode = false;        // стерео-режим для телефона (картонный шлем)
 let vrWalking = false;     // идём ли сейчас (тап по экрану)
 let vrCalibrated = false;
@@ -330,6 +342,7 @@ const $err  = document.getElementById('err');
 const $warn = document.getElementById('warn');
 const $modeBtn = document.getElementById('modeBtn');
 const $wallsBtn = document.getElementById('wallsBtn');
+const $objBtn = document.getElementById('objBtn');
 const $gyroBtn = document.getElementById('gyroBtn');
 const $vrExit = document.getElementById('vrExit');
 const $vrMsg  = document.getElementById('vrMsg');
@@ -498,6 +511,7 @@ function makeFloorPlane(box) {
   scene.add(m);
   if (colliders) colliders.push(m);
   if (floorMeshes) floorMeshes.push(m);
+  if (wallMeshes) { wallMeshes.push(m); applyOpacities(); }   // авто-пол — тоже «стены»: та же прозрачность
   console.warn(`[walker] в модели пола нет — построил свой на Y=${box.min.y.toFixed(2)}`);
   return m;
 }
@@ -567,23 +581,58 @@ function findSpawn(root) {
                `(${best.x.toFixed(2)}, ${best.z.toFixed(2)})`);
 }
 
-/* Стеклянные стены: включаем прозрачность всей модели.
-   Клавиша T переключает. */
-function applyXray(on) {
-  wallsTransparent = on;
-  if ($wallsBtn) {
-    $wallsBtn.innerHTML = 'Стены: <b>' + (on ? 'прозрачные' : 'обычные') + '</b>';
-  }
-  for (const o of wallMeshes) {
+/* ── прозрачность стен и объектов: две независимые величины ──
+   Кнопки «Стены: …%» и «Объекты: …%» справа сверху перебирают уровни по кругу:
+   100 → 75 → 50 → 22 → 10 → 0 → 100. Клавиша T — стены прозрачные/обычные. */
+const OPACITY_STEPS = [1, 0.75, 0.5, 0.22, 0.1, 0];
+
+function setGroupOpacity(list, value) {
+  for (const o of list) {
     const mats = Array.isArray(o.material) ? o.material : [o.material];
     for (const mat of mats) {
       if (!mat) continue;
-      mat.transparent = on;
-      mat.opacity     = on ? 0.22 : 1;
-      mat.depthWrite  = !on;
+      mat.transparent = value < 1;
+      mat.opacity     = value;
+      mat.depthWrite  = value >= 1;
       mat.needsUpdate = true;
     }
   }
+}
+
+function refreshOpacityButtons() {
+  if ($wallsBtn) $wallsBtn.innerHTML = 'Стены: <b>' + Math.round(wallOpacity * 100) + '%</b>';
+  if ($objBtn)  $objBtn.innerHTML  = 'Объекты: <b>' + Math.round(objOpacity * 100) + '%</b>';
+}
+
+function applyOpacities() {
+  wallsTransparent = wallOpacity < 0.99;
+  setGroupOpacity(wallMeshes, wallOpacity);
+  setGroupOpacity(objectMeshes, objOpacity);
+  refreshOpacityButtons();
+}
+
+function nextOpacity(v) {
+  const i = OPACITY_STEPS.findIndex(s => Math.abs(s - v) < 0.02);
+  return OPACITY_STEPS[(i < 0 ? 0 : i + 1) % OPACITY_STEPS.length];
+}
+
+function cycleWallOpacity() {
+  wallOpacity = nextOpacity(wallOpacity);
+  applyOpacities();
+  console.info('[walker] прозрачность стен: ' + Math.round(wallOpacity * 100) + '%');
+}
+
+function cycleObjOpacity() {
+  objOpacity = nextOpacity(objOpacity);
+  applyOpacities();
+  console.info('[walker] прозрачность объектов: ' + Math.round(objOpacity * 100) + '%');
+}
+
+/* T — стены прозрачные (22%) / обычные (100%) */
+function toggleWallsXray() {
+  wallOpacity = wallsTransparent ? 1 : 0.22;
+  applyOpacities();
+  console.info('[walker] прозрачность стен: ' + Math.round(wallOpacity * 100) + '%');
 }
 
 /* Переключение «камера на полу / камера на потолке». */
@@ -1096,10 +1145,22 @@ loader.load(MODEL, (gltf) => {
       : (o.material ? o.material.clone() : o.material);
   }
 
-  wallMeshes   = meshes;        // «стеклянными» делаем всю модель — стены точно попадут
+  /* стены и объекты — два набора: у каждого своя прозрачность.
+     Стены/пол/потолок — «оболочка» модели (крупные тонкие плоскости во весь габарит),
+     всё остальное (мебель, оборудование, воздуховоды…) — объекты. */
+  root.updateMatrixWorld(true);
+  modelBox = new THREE.Box3().setFromObject(root);
+  wallMeshes = [];
+  objectMeshes = [];
+  for (const o of meshes) {
+    if (/^col_/i.test(o.name || '')) continue;            // служебные коробки не трогаем
+    if (isEnvelope(o)) wallMeshes.push(o);
+    else objectMeshes.push(o);
+  }
   doorMeshesRef = doorMeshes;   // эти меши ещё и не мешают ходить
-  applyXray(true);
-  console.info(`[walker] мешей модели: ${meshes.length}, дверей (проходимых): ${doorMeshes.length}`);
+  applyOpacities();
+  console.info(`[walker] мешей модели: ${meshes.length}, дверей (проходимых): ${doorMeshes.length}, ` +
+               `стен: ${wallMeshes.length}, объектов: ${objectMeshes.length}`);
 
   /* col_* прячем и НЕ используем: это грубые коробки по габариту объекта,
      из-за них пола нет, а дверные проёмы зашиты наглухо. Считаем столкновения
@@ -1169,6 +1230,7 @@ loader.load(MODEL, (gltf) => {
   $hint.classList.remove('hidden');
   $modeBtn.classList.add('on');
   $wallsBtn.classList.add('on');
+  $objBtn.classList.add('on');
   if (isTouch) $gyroBtn.classList.add('on');
 
   const b = new THREE.Box3().setFromObject(root);
@@ -1517,8 +1579,11 @@ $gyroBtn.addEventListener('click', (e) => {
 
 $wallsBtn.addEventListener('click', (e) => {
   e.stopPropagation();
-  applyXray(!wallsTransparent);
-  console.info('[walker] стены: ' + (wallsTransparent ? 'полупрозрачные' : 'обычные'));
+  cycleWallOpacity();
+});
+$objBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  cycleObjOpacity();
 });
 $vrExit.addEventListener('click', (e) => { e.stopPropagation(); exitVR(); });
 
@@ -1551,10 +1616,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyC') cycleMode();
   if (e.code === 'BracketLeft')  renderer.toneMappingExposure = Math.max(0.5, renderer.toneMappingExposure - 0.5);
   if (e.code === 'BracketRight') renderer.toneMappingExposure = Math.min(30, renderer.toneMappingExposure + 0.5);
-  if (e.code === 'KeyT') {
-    applyXray(!wallsTransparent);
-    console.info('[walker] стены: ' + (wallsTransparent ? 'полупрозрачные' : 'обычные'));
-  }
+  if (e.code === 'KeyT') toggleWallsXray();
   if (e.code === 'KeyL') setLamp(!lamp.visible);
   if (e.code === 'KeyZ') removeLastCallout();
   if (e.code === 'KeyX') clearCallouts();
